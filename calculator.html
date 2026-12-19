@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finance calculator</title>
+<meta name="claude:search" content="A finance-first all-in-one calculator: loan EMI with yearly lump-sum prepayments, SIP, FD, GST/VAT, CAGR and margin tools, plus a scientific keypad with history and memory, a unit converter, math helpers (percentages, equations, statistics), date and age calculators and a programmer base converter. Bold black-and-white Swiss design with a red accent, keyboard support and Indian or international number formats.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#0a0a0a,#f2f2f2);--red:light-dark(#e4002b,#ff3352);--grey:light-dark(#f1f1f1,#1b1b1b);--key:light-dark(#fff,#151515);--line:light-dark(#d6d6d6,#2e2e2e);--mute:light-dark(#5f5f5f,#a0a0a0);--inv:light-dark(#fff,#0e0e0e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.num{font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-top:8px solid var(--ink);padding:14px max(4vw,16px) 0;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;justify-content:space-between}
+h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05;font-stretch:112%;font-weight:800;letter-spacing:-.01em}
+.prefs{display:flex;gap:8px;flex-wrap:wrap}
+.prefs label{font-size:13px;color:var(--mute);display:grid;gap:2px}
+select,input{background:var(--key);border:1.5px solid var(--line);border-radius:0;padding:8px 10px;font-size:16px;min-height:44px}
+input:focus,select:focus{border-color:var(--ink)}
+nav{display:flex;overflow-x:auto;gap:0;margin:14px 0 0;padding:0 max(4vw,16px);border-bottom:2px solid var(--ink)}
+nav a{flex:none;padding:12px 16px;text-decoration:none;color:var(--ink);font-weight:700;border-bottom:5px solid transparent;margin-bottom:-2px}
+nav a[aria-current=page]{border-color:var(--red);color:var(--red)}
+main{padding:20px max(4vw,16px) 40px;max-width:1240px}
+section.view{display:none}section.view.on{display:block}
+</style>
+<header>
+  <h1>Finance calculator</h1>
+  <div class="prefs">
+    <label>Number format<select id="pref-loc"><option value="en-IN">1,00,000.00 (India)</option><option value="en-US">100,000.00 (Intl.)</option><option value="de-DE">100.000,00 (Germany)</option></select></label>
+    <label>Currency<select id="pref-sym"><option value="₹">₹ Rupee</option><option value="€">€ Euro</option><option value="$">$ Dollar</option><option value="£">£ Pound</option><option value="">None</option></select></label>
+  </div>
+</header>
+<nav id="nav"></nav>
+
+<main>
+
+<style>
+.calc{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.calc{grid-template-columns:minmax(0,1fr)}}
+.screen{background:var(--ink);color:var(--inv);padding:14px 18px 16px;display:grid;gap:4px}
+.screen .top{display:flex;justify-content:space-between;font-size:13px;opacity:.75;gap:8px}
+#expr{background:transparent;border:0;color:inherit;font-size:clamp(20px,3.2vw,28px);padding:4px 0;width:100%;text-align:right;min-height:0;font-stretch:105%;caret-color:var(--red)}
+#expr:focus{outline:none}
+#out{font-size:clamp(40px,7vw,68px);line-height:1.05;text-align:right;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+#out.err{color:var(--red);font-size:26px}
+.memrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.memrow button,.chip{border:1.5px solid var(--line);background:var(--key);min-height:40px;padding:6px 12px;font-weight:700;font-size:14px}
+.memrow .tog[aria-pressed=true],.chip[aria-pressed=true]{background:var(--ink);color:var(--inv);border-color:var(--ink)}
+.pads{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr);gap:8px}
+@media(max-width:560px){.pads{grid-template-columns:minmax(0,1fr)}}
+.pad{display:grid;gap:6px}
+.sci{grid-template-columns:repeat(5,minmax(0,1fr))}
+.basic{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pad button{min-height:52px;border:1.5px solid var(--line);background:var(--key);font-size:18px;font-weight:600;transition:transform .06s}
+.pad button:active{transform:scale(.96)}
+.sci button{font-size:15px;min-height:46px;background:var(--grey)}
+.basic .n{font-size:24px;font-weight:700;font-stretch:112%}
+.basic .op{background:var(--grey);font-size:24px}
+.basic .clr{color:var(--red);font-weight:800}
+.basic .eq{background:var(--red);color:#fff;border-color:var(--red);font-size:28px}
+.hist h2,.tool h2{font-size:22px;margin:0;font-stretch:112%;font-weight:800}
+.hist{border-top:4px solid var(--ink);padding-top:10px}
+.hist .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hist ol{list-style:none;margin:8px 0 0;padding:0;max-height:430px;overflow:auto}
+.hist li{border-bottom:1px solid var(--line)}
+.hist li button{all:unset;cursor:pointer;display:block;width:100%;padding:10px 4px;text-align:right}
+.hist li button:hover{background:var(--grey)}
+.hist .e{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.hist .r{font-size:22px}
+.tip{font-size:13px;color:var(--mute);margin-top:14px}
+.link{background:none;border:0;color:var(--red);font-weight:700;padding:8px;min-height:44px}
+</style>
+<section class="view" id="v-calc">
+  <div class="calc">
+    <div>
+      <div class="screen">
+        <div class="top"><span id="mode-l">DEG</span><span id="mem-l"></span></div>
+        <input id="expr" aria-label="Expression" autocomplete="off" spellcheck="false" inputmode="none">
+        <div id="out" class="num" aria-live="polite">0</div>
+      </div>
+      <div class="memrow">
+        <button class="tog" id="b-deg" aria-pressed="true">DEG</button>
+        <button class="tog" id="b-rad" aria-pressed="false">RAD</button>
+        <button data-m="mc">MC</button><button data-m="mr">MR</button><button data-m="m+">M+</button><button data-m="m-">M−</button>
+        <button id="b-copy">Copy result</button>
+      </div>
+      <div class="pads">
+        <div class="pad sci" id="pad-sci"></div>
+        <div class="pad basic" id="pad-basic"></div>
+      </div>
+    </div>
+    <aside class="hist">
+      <div class="hd"><h2>History</h2><button class="link" id="h-clear">Clear</button></div>
+      <ol id="h-list"></ol>
+      <p class="tip">Tap an entry to reuse its result. Type straight from your keyboard: Enter for =, Esc to clear, Backspace to delete. Percent works like a shop calculator: 2000 + 18% = 2,360.</p>
+    </aside>
+  </div>
+</section>
+
+<style>
+.tools{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:760px){.tools{grid-template-columns:minmax(0,1fr)}}
+.tlist{display:grid;gap:2px;position:sticky;top:10px}
+@media(max-width:760px){.tlist{position:static;display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}.tlist button{flex:none}}
+.tlist button{text-align:left;border:0;border-left:5px solid transparent;background:none;padding:10px 12px;font-weight:600;min-height:44px}
+.tlist button[aria-current=true]{border-left-color:var(--red);background:var(--grey);font-weight:800}
+@media(max-width:760px){.tlist button{border:1.5px solid var(--line);border-left-width:1.5px}.tlist button[aria-current=true]{border-color:var(--ink);background:var(--ink);color:var(--inv)}}
+.tool{display:none}.tool.on{display:block}
+.tool .sub{color:var(--mute);margin:2px 0 14px;font-size:15px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;border-top:4px solid var(--ink);padding-top:14px}
+.form label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.form input,.form select{width:100%}
+.form .wide{grid-column:1/-1}
+textarea{font:inherit;font-size:16px;width:100%;min-height:90px;background:var(--key);border:1.5px solid var(--line);padding:8px 10px;color:inherit}
+.res{margin-top:22px}
+.big{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:16px 0;border-bottom:2px solid var(--ink)}
+.big .l{font-weight:700;width:100%;font-size:15px}
+.big .v{font-size:clamp(36px,6vw,60px);line-height:1.05;color:var(--red);overflow-wrap:anywhere}
+.rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 20px}
+.rows>div{padding:10px 0;border-bottom:1px solid var(--line)}
+.rows .l{font-size:13px;color:var(--mute)}
+.rows .v{font-size:22px;overflow-wrap:anywhere}
+.bar{display:flex;height:30px;margin:18px 0 6px}
+.bar span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.c0{background:var(--ink)}.c1{background:var(--red)}.c2{background:var(--mute)}
+table{border-collapse:collapse;width:100%;margin-top:18px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{border-bottom:2px solid var(--ink);font-size:13px}
+th:first-child,td:first-child{text-align:left}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.warn{color:var(--red);font-weight:700;margin-top:14px}
+</style>
+<section class="view" id="v-finance"></section>
+<section class="view" id="v-math"></section>
+<section class="view" id="v-dates"></section>
+<section class="view" id="v-programmer"></section>
+
+<style>
+.cats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.conv{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;border-top:4px solid var(--ink);padding-top:14px}
+@media(max-width:600px){.conv{grid-template-columns:minmax(0,1fr)}}
+.conv label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.conv input,.conv select{width:100%}
+#cv-swap{min-height:44px;min-width:52px;border:1.5px solid var(--ink);background:var(--ink);color:var(--inv);font-size:20px;font-weight:800}
+.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0 20px;margin-top:18px}
+.all button{all:unset;cursor:pointer;padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.all button:hover{color:var(--red)}
+.all .v{font-weight:700;overflow-wrap:anywhere;text-align:right}
+</style>
+<section class="view" id="v-convert">
+  <div class="cats" id="cv-cats"></div>
+  <div class="conv">
+    <div style="display:grid;gap:8px"><label>Value<input id="cv-val" type="number" step="any" value="1"></label><label>From<select id="cv-from"></select></label></div>
+    <button id="cv-swap" aria-label="Swap units">⇄</button>
+    <label>To<select id="cv-to"></select></label>
+  </div>
+  <div class="big"><span class="l" id="cv-l"></span><span class="v num" id="cv-out"></span></div>
+  <div class="all" id="cv-all"></div>
+  <p class="note">Tap any unit in the list to make it the target. Volumes use US cups, pints and gallons unless marked UK; a tola is 11.66 g.</p>
+</section>
+
+</main>
+
+<script>
+{
+/* ---------- storage & prefs ---------- */
+const store={get(k,d){try{const v=localStorage.getItem('calc.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('calc.'+k,JSON.stringify(v))}catch(e){}}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let loc=store.get('loc','en-IN'),sym=store.get('sym','₹');
+$('pref-loc').value=loc;$('pref-sym').value=sym;
+
+function fmt(x,d=2){
+  if(typeof x==='bigint')return x.toString();
+  if(!isFinite(x))return isNaN(x)?'—':(x>0?'∞':'−∞');
+  const a=Math.abs(x);
+  if(a!==0&&(a>=1e15||a<1e-6)){return x.toExponential(6).replace(/\.?0+e/,'e').replace('e','×10^').replace('+','')}
+  return new Intl.NumberFormat(loc,{maximumFractionDigits:d,minimumFractionDigits:0}).format(x).replace('-','−');
+}
+const money=(x,d=2)=>{if(Math.abs(x)<0.5*10**-d)x=0;return(x<0?'−':'')+sym+fmt(Math.abs(x),d)};
+const pct=(x,d=2)=>fmt(x,d)+'%';
+
+/* ---------- routing ---------- */
+const VIEWS=[['finance','Finance'],['calc','Calculator'],['convert','Converter'],['math','Math'],['dates','Dates'],['programmer','Programmer']];
+$('nav').innerHTML=VIEWS.map(([k,n])=>`<a href="#${k}" data-v="${k}">${n}</a>`).join('');
+function route(){
+  let h=location.hash.slice(1);if(!VIEWS.some(v=>v[0]===h))h='finance';
+  document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+h));
+  document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===h)||a.dataset.v===h&&a.setAttribute('aria-current','page'));
+  document.querySelectorAll('#nav a').forEach(a=>{if(a.dataset.v===h)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+}
+addEventListener('hashchange',route);
+
+/* ---------- expression engine ---------- */
+let angle=store.get('angle','deg'),ans=store.get('ans',0),mem=store.get('mem',0);
+const FN={sin:x=>trig(Math.sin,x),cos:x=>trig(Math.cos,x),tan:x=>trig(Math.tan,x),
+  asin:x=>itrig(Math.asin,x),acos:x=>itrig(Math.acos,x),atan:x=>itrig(Math.atan,x),
+  sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,ln:Math.log,log:Math.log10,log2:Math.log2,
+  sqrt:Math.sqrt,'√':Math.sqrt,cbrt:Math.cbrt,'∛':Math.cbrt,abs:Math.abs,exp:Math.exp,
+  floor:Math.floor,ceil:Math.ceil,round:Math.round};
+function trig(f,x){const v=f(angle==='deg'?x*Math.PI/180:x);return Math.abs(v)<1e-12?0:v}
+function itrig(f,x){const v=f(x);return angle==='deg'?v*180/Math.PI:v}
+function fact(n){if(n<0||!Number.isInteger(n))throw Error('Factorial needs a whole number');if(n>170)return Infinity;let r=1;for(let i=2;i<=n;i++)r*=i;return r}
+
+function tokenize(s){
+  s=s.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/,/g,'');
+  const t=[];let i=0;
+  while(i<s.length){
+    const c=s[i];
+    if(/\s/.test(c)){i++;continue}
+    const m=s.slice(i).match(/^(\d+\.?\d*|\.\d+)(E[+\-]?\d+)?/);
+    if(m){t.push({k:'n',v:parseFloat(m[0])});i+=m[0].length;continue}
+    if(c==='√'||c==='∛'||c==='π'){t.push({k:c==='π'?'id':'id',v:c});i++;continue}
+    const w=s.slice(i).match(/^[a-zA-Z][a-zA-Z0-9]*/);
+    if(w){t.push({k:'id',v:w[0].toLowerCase()});i+=w[0].length;continue}
+    if('+-*/^()!%'.includes(c)){t.push({k:'op',v:c});i++;continue}
+    throw Error('Unexpected “'+c+'”');
+  }
+  return t;
+}
+function evaluate(src){
+  const t=tokenize(src);let p=0,pctMark=false;
+  const peek=()=>t[p],is=v=>t[p]&&t[p].k==='op'&&t[p].v===v;
+  function expr(){
+    let l=term();
+    while(is('+')||is('-')){const o=t[p++].v;pctMark=false;let r=term();if(pctMark)r=l*r;l=o==='+'?l+r:l-r}
+    return l;
+  }
+  function term(){
+    let l=unary();
+    for(;;){
+      if(is('*')||is('/')){const o=t[p++].v;let r=unary();pctMark=false;l=o==='*'?l*r:l/r;continue}
+      const n=peek();
+      if(n&&n.k==='id'&&n.v==='mod'){p++;const r=unary();pctMark=false;l=((l%r)+r)%r;continue}
+      if(n&&(n.k==='n'||n.k==='id'||(n.k==='op'&&n.v==='('))){const r=unary();pctMark=false;l=l*r;continue}
+      return l;
+    }
+  }
+  function unary(){if(is('-')){p++;return -unary()}if(is('+')){p++;return unary()}return power()}
+  function power(){let b=postfix();if(is('^')){p++;const e=unary();pctMark=false;return Math.pow(b,e)}return b}
+  function postfix(){let v=primary();while(is('!')||is('%')){const o=t[p++].v;if(o==='!'){v=fact(v);pctMark=false}else{v=v/100;pctMark=true}}return v}
+  function primary(){
+    const n=t[p++];if(!n)throw Error('Incomplete');
+    if(n.k==='n')return n.v;
+    if(n.k==='op'&&n.v==='('){const v=expr();if(is(')'))p++;return v}
+    if(n.k==='id'){
+      if(n.v==='pi'||n.v==='π')return Math.PI;
+      if(n.v==='e')return Math.E;
+      if(n.v==='ans')return ans;
+      if(n.v==='rand')return Math.random();
+      if(FN[n.v]){
+        if(is('(')){p++;const v=expr();if(is(')'))p++;return FN[n.v](v)}
+        return FN[n.v](unary());
+      }
+    }
+    throw Error('Unknown “'+n.v+'”');
+  }
+  const v=expr();
+  if(p<t.length)throw Error('Check the expression');
+  if(typeof v!=='number'||isNaN(v))throw Error('Not a number');
+  return Number.isFinite(v)?Number(v.toPrecision(14)):v;
+}
+const calcFmt=v=>{if(!isFinite(v))return v>0?'∞':'−∞';const a=Math.abs(v);if(a!==0&&(a>=1e15||a<1e-9))return v.toExponential(8).replace(/\.?0+e/,'e').replace('e','×10^').replace('+','').replace('-','−');return new Intl.NumberFormat(loc,{maximumFractionDigits:10}).format(v).replace('-','−')};
+
+/* ---------- calculator UI ---------- */
+const E=$('expr'),O=$('out');
+let hist=store.get('hist',[]),justEval=false;
+E.value=store.get('expr','');
+const SCI=[['sin','sin('],['cos','cos('],['tan','tan('],['ln','ln('],['log','log('],
+ ['sin⁻¹','asin('],['cos⁻¹','acos('],['tan⁻¹','atan('],['eˣ','e^('],['10ˣ','10^('],
+ ['x²','^2'],['xʸ','^'],['√','√('],['∛','∛('],['x!','!'],
+ ['π','π'],['e','e'],['(','('],[')',')'],['%','%'],
+ ['1/x','1/('],['|x|','abs('],['EXP','E'],['mod',' mod '],['Ans','Ans']];
+const BAS=[['AC','#ac','clr'],['⌫','#bs','op'],['±','#neg','op'],['÷','÷','op'],
+ ['7','7','n'],['8','8','n'],['9','9','n'],['×','×','op'],
+ ['4','4','n'],['5','5','n'],['6','6','n'],['−','−','op'],
+ ['1','1','n'],['2','2','n'],['3','3','n'],['+','+','op'],
+ ['0','0','n'],['00','00','n'],['.','.','n'],['=','#eq','eq']];
+$('pad-sci').innerHTML=SCI.map(([l,v])=>`<button data-k="${esc(v)}" aria-label="${esc(l)}">${esc(l)}</button>`).join('');
+$('pad-basic').innerHTML=BAS.map(([l,v,c])=>`<button class="${c}" data-k="${esc(v)}" aria-label="${l==='⌫'?'Backspace':l==='AC'?'Clear all':l}">${l}</button>`).join('');
+
+function insert(s){
+  const ops=/^[+\-−×÷*/^%!]|^ mod /;
+  if(justEval){if(ops.test(s))E.value='Ans';else E.value='';justEval=false;E.selectionStart=E.selectionEnd=E.value.length}
+  const a=E.selectionStart??E.value.length,b=E.selectionEnd??a;
+  E.value=E.value.slice(0,a)+s+E.value.slice(b);
+  const c=a+s.length;E.setSelectionRange(c,c);live();
+}
+function live(){
+  store.set('expr',E.value);O.classList.remove('err');
+  if(!E.value.trim()){O.textContent='0';return}
+  try{O.textContent=calcFmt(evaluate(E.value))}catch(e){/* keep last */}
+}
+function equals(){
+  if(!E.value.trim())return;
+  try{
+    const v=evaluate(E.value);ans=v;store.set('ans',v);
+    hist.unshift({e:E.value,r:v});hist=hist.slice(0,60);store.set('hist',hist);
+    O.textContent=calcFmt(v);E.value=String(v);justEval=true;store.set('expr',E.value);drawHist();
+  }catch(e){O.textContent=e.message;O.classList.add('err')}
+}
+function neg(){
+  const v=E.value,m=v.match(/(\(−)?(\d*\.?\d+)\)?$/);
+  if(!m){insert('−');return}
+  const start=v.length-m[0].length;
+  E.value=v.slice(0,start)+(m[1]?m[2]:'(−'+m[2]+')');justEval=false;live();
+}
+function press(k){
+  if(k==='#ac'){E.value='';justEval=false;live();return}
+  if(k==='#bs'){justEval=false;const a=E.selectionStart,b=E.selectionEnd;if(a!==b){E.value=E.value.slice(0,a)+E.value.slice(b);E.setSelectionRange(a,a)}else if(a>0){E.value=E.value.slice(0,a-1)+E.value.slice(a);E.setSelectionRange(a-1,a-1)}live();return}
+  if(k==='#eq'){equals();return}
+  if(k==='#neg'){neg();return}
+  insert(k);
+}
+document.querySelectorAll('.pad').forEach(p=>p.addEventListener('click',e=>{const b=e.target.closest('button');if(b)press(b.dataset.k)}));
+E.addEventListener('input',()=>{justEval=false;live()});
+E.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='='){e.preventDefault();equals()}else if(e.key==='Escape'){press('#ac')}else if(justEval&&e.key.length===1&&!e.ctrlKey&&!e.metaKey){e.preventDefault();insert(e.key==='*'?'×':e.key==='/'?'÷':e.key)}});
+addEventListener('keydown',e=>{
+  if(!$('v-calc').classList.contains('on')||e.ctrlKey||e.metaKey||e.altKey)return;
+  const ae=document.activeElement;if(ae&&ae!==document.body&&ae.tagName!=='BUTTON')return;
+  if(e.key==='Enter'||e.key==='='){e.preventDefault();equals();return}
+  if(e.key==='Escape'){press('#ac');return}
+  if(e.key==='Backspace'){e.preventDefault();E.focus();E.setSelectionRange(E.value.length,E.value.length);press('#bs');return}
+  if(/^[0-9.+\-*/^()%!a-zA-Z]$/.test(e.key)){e.preventDefault();E.focus();if(!justEval)E.setSelectionRange(E.value.length,E.value.length);insert(e.key==='*'?'×':e.key==='/'?'÷':e.key)}
+});
+function setAngle(a){angle=a;store.set('angle',a);$('b-deg').setAttribute('aria-pressed',a==='deg');$('b-rad').setAttribute('aria-pressed',a==='rad');$('mode-l').textContent=a.toUpperCase();live()}
+$('b-deg').onclick=()=>setAngle('deg');$('b-rad').onclick=()=>setAngle('rad');
+function cur(){try{return evaluate(E.value||'0')}catch(e){return null}}
+function showMem(){$('mem-l').textContent=mem?'M = '+calcFmt(mem):'';store.set('mem',mem)}
+document.querySelector('.memrow').addEventListener('click',e=>{
+  const m=e.target.dataset.m;if(!m)return;
+  if(m==='mc')mem=0;else if(m==='mr'){insert(String(mem))}else{const v=cur();if(v!=null)mem+=m==='m+'?v:-v;justEval=true}
+  showMem();
+});
+$('b-copy').onclick=async()=>{const b=$('b-copy');try{await navigator.clipboard.writeText(O.textContent);b.textContent='Copied'}catch(e){b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy result',1400)};
+function drawHist(){
+  $('h-list').innerHTML=hist.length?hist.map((h,i)=>`<li><button data-i="${i}"><div class="e">${esc(h.e)} =</div><div class="r num">${esc(calcFmt(h.r))}</div></button></li>`).join(''):'<li style="padding:14px 4px;color:var(--mute)">Your calculations will appear here.</li>';
+}
+$('h-list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const h=hist[b.dataset.i];E.value=String(h.r);justEval=true;live()});
+$('h-clear').onclick=()=>{hist=[];store.set('hist',hist);drawHist()};
+
+/* ---------- generic tool engine ---------- */
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pd=s=>{if(!s)return null;const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const dfmt=d=>d.toLocaleDateString(loc==='en-IN'?'en-GB':loc,{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const dim=(y,m)=>new Date(y,m+1,0).getDate();
+function ymd(a,b){let y=b.getFullYear()-a.getFullYear(),m=b.getMonth()-a.getMonth(),d=b.getDate()-a.getDate();if(d<0){m--;d+=dim(b.getFullYear(),b.getMonth()-1)}if(m<0){y--;m+=12}return[y,m,d]}
+const dayN=(a,b)=>Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/864e5);
+const plural=(n,w)=>fmt(n,0)+' '+w+(n===1?'':'s');
+const GST=[['5','5% GST'],['12','12% GST'],['18','18% GST'],['28','28% GST'],['3','3% GST (gold)'],['19','19% VAT (Germany)'],['7','7% VAT (Germany, reduced)'],['20','20% VAT (UK)']];
+
+function yearTable(rowsArr,head){return{head,rows:rowsArr}}
+
+const GROUPS={
+finance:[
+ {id:'emi',name:'Loan EMI',sub:'Monthly instalment, total interest and a year-by-year repayment schedule.',
+  f:[['P','Loan amount','num',1350000],['r','Interest rate (% a year)','num',8.35],['n','Tenure (years)','num',10],['x','Extra payment each month','num',0],['L','Lump sum prepayment every year','num',0],['ls','Lump sum starts from year','num',1]],
+  calc(v){const P=v.P,mr=v.r/1200,N=Math.round(v.n*12);if(!(P>0&&N>0))return null;
+   const emi=mr?P*mr*(1+mr)**N/((1+mr)**N-1):P/N,ls=Math.max(1,Math.round(v.ls||1));
+   let bal=P,ti=0,lt=0,months=0,yr=[],yp=0,yi=0,yl=0,ye=0;
+   while(bal>0&&months<N*2){const i=bal*mr;let pr=Math.min(emi+v.x-i,bal);if(pr<=0)break;bal-=pr;ti+=i;yp+=pr;yi+=i;ye+=pr+i;months++;
+    if(months%12===0&&v.L>0&&months/12>=ls&&bal>0.5){const l=Math.min(v.L,bal);bal-=l;yl+=l;lt+=l}
+    if(bal<0.5)bal=0;
+    if(months%12===0||bal===0){const row=[String(Math.ceil(months/12)),money(ye,0),money(yp,0),money(yi,0)];if(v.L>0)row.push(money(yl,0));row.push(money(bal,0));yr.push(row);yp=0;yi=0;yl=0;ye=0}}
+   const base=emi*N-P,early=v.x>0||v.L>0;
+   const rows=[['Total interest',money(ti,0)],['Total payment',money(P+ti,0)],['Interest as % of loan',pct(ti/P*100,1)]];
+   if(early){rows.push(['Loan closes in',plural(Math.floor(months/12),'year')+(months%12?' '+plural(months%12,'month'):'')],['Months saved',fmt(N-months,0)],['Interest saved',money(base-ti,0)]);if(lt>0)rows.push(['Total lump sums paid',money(lt,0)])}
+   const head=['Year','EMIs paid','Principal (EMI)','Interest'];if(v.L>0)head.push('Lump sum');head.push('Balance');
+   return{main:['Monthly EMI',money(emi,0)],rows,bars:[['Principal',P,0],['Interest',ti,1]],table:yearTable(yr,head),note:v.L>0?'The lump sum is paid at the end of each year, after that year’s 12th EMI, and reduces the tenure while the EMI stays the same.':''}}},
+ {id:'sip',name:'SIP / monthly investing',sub:'Future value of a monthly investment, with an optional yearly step-up.',
+  f:[['m','Monthly investment','num',10000],['r','Expected return (% a year)','num',12],['n','Years','num',15],['s','Step-up each year (%)','num',0]],
+  calc(v){const N=Math.round(v.n*12);if(!(v.m>0&&N>0))return null;const mr=v.r/1200;let val=0,inv=0,amt=v.m,yr=[];
+   for(let k=1;k<=N;k++){val=(val+amt)*(1+mr);inv+=amt;if(k%12===0){yr.push([String(k/12),money(inv,0),money(val,0),money(val-inv,0)]);amt*=1+v.s/100}}
+   return{main:['Value after '+plural(v.n,'year'),money(val,0)],rows:[['Total invested',money(inv,0)],['Estimated gains',money(val-inv,0)],['Wealth multiple',fmt(val/inv,2)+'×']],bars:[['Invested',inv,0],['Gains',val-inv,1]],table:yearTable(yr,['Year','Invested','Value','Gains'])}}},
+ {id:'fd',name:'FD / compound interest',sub:'Lump sum growth with any compounding. Indian bank FDs compound quarterly.',
+  f:[['P','Deposit','num',500000],['r','Interest rate (% a year)','num',7.1],['n','Years','num',5],['c','Compounding','sel','4',[['1','Yearly'],['2','Half-yearly'],['4','Quarterly'],['12','Monthly'],['365','Daily']]],['i','Inflation (% a year, optional)','num',0]],
+  calc(v){const c=+v.c;if(!(v.P>0&&v.n>0))return null;const A=v.P*(1+v.r/100/c)**(c*v.n);const eff=((1+v.r/100/c)**c-1)*100;
+   const rows=[['Interest earned',money(A-v.P,0)],['Effective annual yield',pct(eff)],['Simple interest would be',money(v.P*v.r*v.n/100,0)]];
+   if(v.i>0)rows.push(['Value in today’s money',money(A/(1+v.i/100)**v.n,0)]);
+   return{main:['Maturity value',money(A,0)],rows,bars:[['Deposit',v.P,0],['Interest',A-v.P,1]]}}},
+ {id:'rd',name:'Recurring deposit',sub:'Monthly deposits compounded quarterly, the way Indian banks calculate RD maturity.',
+  f:[['m','Monthly deposit','num',5000],['r','Interest rate (% a year)','num',6.8],['n','Tenure (months)','num',36]],
+  calc(v){const N=Math.round(v.n);if(!(v.m>0&&N>0))return null;let A=0;for(let k=1;k<=N;k++)A+=v.m*(1+v.r/400)**(4*k/12);const inv=v.m*N;
+   return{main:['Maturity value',money(A,0)],rows:[['Total deposited',money(inv,0)],['Interest earned',money(A-inv,0)]],bars:[['Deposited',inv,0],['Interest',A-inv,1]]}}},
+ {id:'gst',name:'GST / VAT',sub:'Add tax to a price or take it out of a tax-inclusive price.',
+  f:[['a','Amount','num',10000],['r','Tax rate','sel','18',GST],['c','Custom rate % (overrides)','num',''],['mode','Amount is','sel','add',[['add','Before tax (add tax)'],['rem','Including tax (remove tax)']]]],
+  calc(v){const r=v.c>0?v.c:+v.r;if(!(v.a>0))return null;let net,tax;if(v.mode==='add'){net=v.a;tax=v.a*r/100}else{net=v.a/(1+r/100);tax=v.a-net}
+   const rows=[['Price before tax',money(net)],['Tax ('+pct(r,2)+')',money(tax)],['Price with tax',money(net+tax)]];
+   if(!['19','7','20'].includes(v.r)||v.c>0)rows.push(['CGST + SGST (each half)',money(tax/2)],['IGST (inter-state)',money(tax)]);
+   return{main:[v.mode==='add'?'Total with tax':'Price before tax',money(v.mode==='add'?net+tax:net)],rows,bars:[['Net',net,0],['Tax',tax,1]]}}},
+ {id:'margin',name:'Profit, margin & markup',sub:'From cost and selling price, or find the price for a target margin.',
+  f:[['c','Cost price','num',800],['s','Selling price','num',1000],['t','Target margin % (optional)','num','']],
+  calc(v){if(!(v.c>0))return null;const rows=[];let main;
+   if(v.s>0){const p=v.s-v.c;main=['Profit',money(p)];rows.push(['Margin (on price)',pct(p/v.s*100)],['Markup (on cost)',pct(p/v.c*100)])}
+   if(v.t>0&&v.t<100){const sp=v.c/(1-v.t/100);rows.push(['Price for '+pct(v.t,1)+' margin',money(sp)],['Markup needed',pct((sp-v.c)/v.c*100)]);main=main||['Price for target',money(sp)]}
+   return main?{main,rows,bars:v.s>v.c?[['Cost',v.c,0],['Profit',v.s-v.c,1]]:null}:null}},
+ {id:'disc',name:'Discount',sub:'Final price after one or two stacked discounts.',
+  f:[['p','Original price','num',4999],['d','Discount (%)','num',30],['d2','Extra discount (%)','num',0]],
+  calc(v){if(!(v.p>0))return null;const f=v.p*(1-v.d/100)*(1-v.d2/100);return{main:['You pay',money(f)],rows:[['You save',money(v.p-f)],['Effective discount',pct((1-f/v.p)*100)]],bars:[['Pay',f,0],['Saved',v.p-f,1]]}}},
+ {id:'cagr',name:'CAGR & returns',sub:'Compound annual growth between two values.',
+  f:[['a','Starting value','num',100000],['b','Ending value','num',250000],['n','Years','num',6]],
+  calc(v){if(!(v.a>0&&v.b>0&&v.n>0))return null;const g=((v.b/v.a)**(1/v.n)-1)*100;return{main:['CAGR',pct(g)],rows:[['Total return',pct((v.b/v.a-1)*100)],['Multiple',fmt(v.b/v.a,2)+'×'],['Doubles every',g>0?plural(Math.log(2)/Math.log(1+g/100),'year').replace(/\.\d+/,m=>m.slice(0,2)):'—']]}}},
+ {id:'si',name:'Simple interest',sub:'Interest that does not compound.',
+  f:[['P','Principal','num',100000],['r','Rate (% a year)','num',9],['n','Time (years)','num',3]],
+  calc(v){if(!(v.P>0))return null;const I=v.P*v.r*v.n/100;return{main:['Interest',money(I)],rows:[['Total amount',money(v.P+I)],['Per month',money(I/(v.n*12||1))]],bars:[['Principal',v.P,0],['Interest',I,1]]}}},
+ {id:'cur',name:'Currency',sub:'Enter today’s rate from your bank or app; the rate is remembered on this device.',
+  f:[['a','Amount','num',1000],['f','From','text','EUR'],['t','To','text','INR'],['r','1 From = ? To','num',100]],
+  calc(v){if(!(v.r>0))return null;const F=esc(v.f||'From'),T=esc(v.t||'To');return{main:[fmt(v.a)+' '+F+' =',fmt(v.a*v.r)+' '+T],rows:[[fmt(v.a)+' '+T+' =',fmt(v.a/v.r,4)+' '+F],['1 '+T+' =',fmt(1/v.r,6)+' '+F]],note:'The rate shown is an example. Replace it with the current rate.'}}},
+ {id:'split',name:'Split bill & tip',sub:'Share a bill with tip between people.',
+  f:[['b','Bill','num',3450],['t','Tip (%)','num',10],['p','People','num',4]],
+  calc(v){if(!(v.b>0&&v.p>=1))return null;const tip=v.b*v.t/100,tot=v.b+tip;return{main:['Each person pays',money(tot/v.p)],rows:[['Tip',money(tip)],['Total',money(tot)]]}}}
+],
+math:[
+ {id:'pct',name:'Percentages',sub:'Every common percentage question for two numbers A and B.',
+  f:[['a','A','num',15],['b','B','num',240]],
+  calc(v){const{a,b}=v;return{main:['A% of B',fmt(a*b/100,4)],rows:[['A is what % of B',b?pct(a/b*100,4):'—'],['Change from A to B',a?pct((b-a)/a*100,4):'—'],['B increased by A%',fmt(b*(1+a/100),4)],['B decreased by A%',fmt(b*(1-a/100),4)],['B is A% of what',a?fmt(b*100/a,4):'—']]}}},
+ {id:'quad',name:'Quadratic equation',sub:'Solves ax² + bx + c = 0, including complex roots.',
+  f:[['a','a','num',1],['b','b','num',-3],['c','c','num',2]],
+  calc(v){const{a,b,c}=v;if(!a){if(!b)return null;return{main:['Linear root x',fmt(-c/b,8)],rows:[]}}const D=b*b-4*a*c;let main,rows=[['Discriminant',fmt(D,8)],['Vertex',`(${fmt(-b/(2*a),6)}, ${fmt(c-b*b/(4*a),6)})`],['Sum of roots',fmt(-b/a,8)],['Product of roots',fmt(c/a,8)]];
+   if(D>=0){const r1=(-b+Math.sqrt(D))/(2*a),r2=(-b-Math.sqrt(D))/(2*a);main=['Roots',D===0?'x = '+fmt(r1,8):'x = '+fmt(r1,8)+', '+fmt(r2,8)]}else{const re=-b/(2*a),im=Math.sqrt(-D)/(2*Math.abs(a));main=['Complex roots',`${fmt(re,6)} ± ${fmt(im,6)}i`]}
+   return{main,rows}}},
+ {id:'lin',name:'Two equations',sub:'Solves a₁x + b₁y = c₁ and a₂x + b₂y = c₂.',
+  f:[['a1','a₁','num',2],['b1','b₁','num',3],['c1','c₁','num',13],['a2','a₂','num',1],['b2','b₂','num',-1],['c2','c₂','num',-1]],
+  calc(v){const d=v.a1*v.b2-v.a2*v.b1;if(!d)return{main:['No single solution','—'],rows:[],note:'The lines are parallel or the same line.'};return{main:['Solution',`x = ${fmt((v.c1*v.b2-v.c2*v.b1)/d,8)}, y = ${fmt((v.a1*v.c2-v.a2*v.c1)/d,8)}`],rows:[['Determinant',fmt(d,8)]]}}},
+ {id:'stats',name:'Statistics',sub:'Paste or type numbers separated by spaces, commas or new lines.',
+  f:[['d','Numbers','area','12 15 11 18 15 21 14 15 19 16']],
+  calc(v){const xs=String(v.d).split(/[\s,;]+/).map(Number).filter(x=>x===x&&String(x)!=='').filter(isFinite);if(!xs.length)return null;
+   const n=xs.length,s=xs.reduce((a,b)=>a+b,0),m=s/n,so=[...xs].sort((a,b)=>a-b),med=n%2?so[(n-1)/2]:(so[n/2-1]+so[n/2])/2;
+   const cnt={};xs.forEach(x=>cnt[x]=(cnt[x]||0)+1);const mx=Math.max(...Object.values(cnt));const mode=mx>1?Object.keys(cnt).filter(k=>cnt[k]===mx).map(Number).map(x=>fmt(x,6)).join(', '):'none';
+   const ss=xs.reduce((a,x)=>a+(x-m)**2,0);const q=p=>{const i=(n-1)*p,l=Math.floor(i);return so[l]+(so[Math.min(l+1,n-1)]-so[l])*(i-l)};
+   return{main:['Mean',fmt(m,6)],rows:[['Count',fmt(n,0)],['Sum',fmt(s,6)],['Median',fmt(med,6)],['Mode',mode],['Min / max',fmt(so[0],6)+' / '+fmt(so[n-1],6)],['Range',fmt(so[n-1]-so[0],6)],['Std dev (sample)',n>1?fmt(Math.sqrt(ss/(n-1)),6):'—'],['Std dev (population)',fmt(Math.sqrt(ss/n),6)],['Variance (sample)',n>1?fmt(ss/(n-1),6):'—'],['Q1 / Q3',fmt(q(.25),4)+' / '+fmt(q(.75),4)]]}}},
+ {id:'nums',name:'Number tools',sub:'GCD, LCM, combinations, permutations, primes and factors for whole numbers.',
+  f:[['a','A','num',84],['b','B','num',36]],
+  calc(v){const a=Math.round(Math.abs(v.a)),b=Math.round(Math.abs(v.b));if(!a)return null;const g=(x,y)=>y?g(y,x%y):x;const G=g(a,b);
+   const C=(n,k)=>{if(k<0||k>n)return 0;k=Math.min(k,n-k);let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return Math.round(r)};const Pm=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=0;i<k;i++)r*=n-i;return r};
+   let f=[],x=a;for(let d=2;d*d<=x&&d<1e6;d++)while(x%d===0){f.push(d);x/=d}if(x>1)f.push(x);
+   return{main:['GCD (HCF) of A and B',fmt(G,0)],rows:[['LCM',b?fmt(a*b/G,0):'—'],['A choose B (ⁿCᵣ)',fmt(C(a,b),0)],['Arrangements (ⁿPᵣ)',fmt(Pm(a,b),0)],['A is prime?',a>1&&f.length===1?'Yes':'No'],['Prime factors of A',f.join(' × ')||'—'],['A! (factorial)',a<=170?fmt(fact(a),0):'too large']]}}}
+],
+dates:[
+ {id:'age',name:'Age',sub:'Exact age, total days lived and the next birthday.',
+  f:[['b','Date of birth','date','1990-08-15'],['o','Age on','date',today()]],
+  calc(v){const b=pd(v.b),o=pd(v.o);if(!b||!o||o<b)return null;const[y,m,d]=ymd(b,o);const days=dayN(b,o);
+   let nb=new Date(o.getFullYear(),b.getMonth(),b.getDate());if(nb<o)nb=new Date(o.getFullYear()+1,b.getMonth(),b.getDate());const tn=dayN(o,nb);
+   return{main:['Age',`${plural(y,'year')}, ${plural(m,'month')}, ${plural(d,'day')}`],rows:[['Total days',fmt(days,0)],['Total weeks',fmt(Math.floor(days/7),0)+' weeks '+days%7+' d'],['Total months',fmt(y*12+m,0)],['Born on a',DOW[b.getDay()]],['Next birthday',tn===0?'Today':'in '+plural(tn,'day')],['Next birthday falls on',DOW[nb.getDay()]]]}}},
+ {id:'diff',name:'Days between dates',sub:'Calendar days, working days and the full breakdown.',
+  f:[['a','From','date',today()],['b','To','date',(()=>{const d=new Date();d.setMonth(d.getMonth()+3);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})()],['inc','Count the end date','sel','no',[['no','No'],['yes','Yes']]]],
+  calc(v){let a=pd(v.a),b=pd(v.b);if(!a||!b)return null;let sign='';if(b<a){[a,b]=[b,a];sign='−'}let n=dayN(a,b)+(v.inc==='yes'?1:0);const[y,m,d]=ymd(a,b);
+   let w=0;const end=v.inc==='yes'?n:n;for(let i=0;i<end&&i<200000;i++){const t=new Date(a.getFullYear(),a.getMonth(),a.getDate()+i);const g=t.getDay();if(g&&g<6)w++}
+   return{main:['Difference',sign+plural(n,'day')],rows:[['Weeks',fmt(Math.floor(n/7),0)+' weeks '+n%7+' d'],['Breakdown',`${plural(y,'year')}, ${plural(m,'month')}, ${plural(d,'day')}`],['Working days (Mon–Fri)',fmt(w,0)],['Weekend days',fmt(n-w,0)],['Hours',fmt(n*24,0)]],note:'Working days do not exclude public holidays.'}}},
+ {id:'add',name:'Add or subtract time',sub:'Find the date a number of days, weeks, months or years away.',
+  f:[['d','Start date','date',today()],['op','Operation','sel','+',[['+','Add'],['-','Subtract']]],['n','Amount','num',90],['u','Unit','sel','d',[['d','Days'],['w','Weeks'],['m','Months'],['y','Years'],['b','Working days']]]],
+  calc(v){const s=pd(v.d);if(!s||!(v.n>=0))return null;const k=(v.op==='-'?-1:1)*Math.round(v.n);let r=new Date(s);
+   if(v.u==='d')r.setDate(r.getDate()+k);else if(v.u==='w')r.setDate(r.getDate()+7*k);else if(v.u==='m'){const day=r.getDate();r.setDate(1);r.setMonth(r.getMonth()+k);r.setDate(Math.min(day,dim(r.getFullYear(),r.getMonth())))}else if(v.u==='y'){const day=r.getDate(),mo=r.getMonth();r=new Date(r.getFullYear()+k,mo,1);r.setDate(Math.min(day,dim(r.getFullYear(),mo)))}else{let c=Math.abs(k),st=k<0?-1:1;while(c>0){r.setDate(r.getDate()+st);const g=r.getDay();if(g&&g<6)c--}}
+   return{main:['Result',dfmt(r)],rows:[['Day of week',DOW[r.getDay()]],['Calendar days away',fmt(dayN(s,r),0)]]}}},
+ {id:'hours',name:'Hours between times',sub:'Duration between two clock times, overnight shifts included.',
+  f:[['a','Start','time','09:30'],['b','End','time','18:15'],['br','Break (minutes)','num',45],['rate','Hourly rate (optional)','num','']],
+  calc(v){if(!v.a||!v.b)return null;const t=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};let d=t(v.b)-t(v.a);if(d<0)d+=1440;d-=v.br||0;if(d<0)d=0;
+   const rows=[['Decimal hours',fmt(d/60,2)],['Minutes',fmt(d,0)]];if(v.rate>0)rows.push(['Earnings',money(d/60*v.rate)]);
+   return{main:['Duration',`${Math.floor(d/60)} h ${d%60} min`],rows}}}
+],
+programmer:[
+ {id:'base',name:'Base converter',sub:'Convert between binary, octal, decimal and hexadecimal, any size.',
+  f:[['x','Number','text','255'],['b','Written in','sel','10',[['10','Decimal'],['16','Hexadecimal'],['2','Binary'],['8','Octal']]]],
+  calc(v){const B=+v.b;let s=String(v.x).trim().replace(/[\s_]/g,'').toLowerCase();let negv=false;if(s[0]==='-'){negv=true;s=s.slice(1)}s=s.replace(/^0[xbo]/,'');if(!s)return null;
+   const dg='0123456789abcdef'.slice(0,B);if(![...s].every(c=>dg.includes(c)))return{main:['Invalid digit','—'],rows:[],note:'Use only digits valid for base '+B+'.'};
+   let n=0n;for(const c of s)n=n*BigInt(B)+BigInt(parseInt(c,16));const sg=negv?'−':'';const grp=(t,k)=>t.replace(new RegExp(`\\B(?=(.{${k}})+$)`,'g'),' ');
+   return{main:['Decimal',sg+n.toLocaleString(loc)],rows:[['Hexadecimal',sg+grp(n.toString(16).toUpperCase(),4)],['Binary',sg+grp(n.toString(2),4)],['Octal',sg+n.toString(8)],['Bits needed',String(n.toString(2).length)]]}}},
+ {id:'bits',name:'Bitwise operations',sub:'AND, OR, XOR and shifts on whole numbers (decimal input).',
+  f:[['a','A','num',12],['b','B','num',10],['s','Shift by','num',2]],
+  calc(v){try{const a=BigInt(Math.trunc(v.a)),b=BigInt(Math.trunc(v.b)),s=BigInt(Math.max(0,Math.trunc(v.s)));const show=x=>x.toString()+'  ·  0b'+(x<0n?'−'+(-x).toString(2):x.toString(2));
+   return{main:['A AND B',show(a&b)],rows:[['A OR B',show(a|b)],['A XOR B',show(a^b)],['NOT A',show(~a)],['A << shift',show(a<<s)],['A >> shift',show(a>>s)]]}}catch(e){return null}}}
+]};
+
+function fieldHTML(g,t,[k,l,ty,val,opts]){
+  const id=`${g}-${t}-${k}`;
+  if(ty==='sel')return`<label>${l}<select id="${id}">${opts.map(([v,n])=>`<option value="${v}"${v===val?' selected':''}>${n}</option>`).join('')}</select></label>`;
+  if(ty==='area')return`<label class="wide">${l}<textarea id="${id}">${esc(val)}</textarea></label>`;
+  const typ=ty==='num'?'number" step="any" inputmode="decimal':ty;
+  return`<label>${l}<input id="${id}" type="${typ}" value="${esc(val)}"></label>`;
+}
+function renderRes(r){
+  if(!r)return'<p class="note">Fill in the fields above to see the result.</p>';
+  let h=`<div class="big"><span class="l">${r.main[0]}</span><span class="v num">${r.main[1]}</span></div>`;
+  if(r.bars){const tot=r.bars.reduce((a,b)=>a+Math.max(b[1],0),0);if(tot>0)h+=`<div class="bar">${r.bars.map(b=>`<span class="c${b[2]}" style="width:${Math.max(b[1],0)/tot*100}%"></span>`).join('')}</div><div class="legend">${r.bars.map(b=>`<span><i class="c${b[2]}"></i>${b[0]} · ${Math.round(Math.max(b[1],0)/tot*100)}%</span>`).join('')}</div>`}
+  if(r.rows&&r.rows.length)h+=`<div class="rows">${r.rows.map(([l,v])=>`<div><div class="l">${l}</div><div class="v num">${v}</div></div>`).join('')}</div>`;
+  if(r.table&&r.table.rows.length)h+=`<details${r.table.rows.length<=10?' open':''}><summary style="margin-top:18px;font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center">Year-by-year schedule (${r.table.rows.length} years) ▾</summary><div class="scroll"><table><thead><tr>${r.table.head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.table.rows.map(row=>`<tr>${row.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+  if(r.note)h+=`<p class="note">${r.note}</p>`;
+  return h;
+}
+const sel=store.get('tool',{});
+function buildGroup(g){
+  const tools=GROUPS[g],cur=sel[g]&&tools.some(t=>t.id===sel[g])?sel[g]:tools[0].id;
+  $('v-'+g).innerHTML=`<div class="tools"><div class="tlist" role="tablist">${tools.map(t=>`<button data-t="${t.id}" aria-current="${t.id===cur}">${t.name}</button>`).join('')}</div><div>${tools.map(t=>`<div class="tool${t.id===cur?' on':''}" id="t-${g}-${t.id}"><h2>${t.name}</h2><p class="sub">${t.sub}</p><div class="form">${t.f.map(f=>fieldHTML(g,t.id,f)).join('')}</div><div class="res" id="r-${g}-${t.id}"></div></div>`).join('')}</div></div>`;
+  const root=$('v-'+g);
+  root.querySelector('.tlist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sel[g]=b.dataset.t;store.set('tool',sel);root.querySelectorAll('.tlist button').forEach(x=>x.setAttribute('aria-current',x===b));root.querySelectorAll('.tool').forEach(x=>x.classList.toggle('on',x.id===`t-${g}-${b.dataset.t}`))});
+  tools.forEach(t=>{
+    const box=$(`t-${g}-${t.id}`);
+    const saved=store.get(`f-${g}-${t.id}`,null);
+    if(saved)t.f.forEach(([k])=>{const el=$(`${g}-${t.id}-${k}`);if(el&&saved[k]!=null&&!(el.type==='date'&&k==='o'))el.value=saved[k]});
+    const run=()=>{const v={},raw={};t.f.forEach(([k,,ty])=>{const el=$(`${g}-${t.id}-${k}`);raw[k]=el.value;v[k]=ty==='num'?(el.value===''?'':parseFloat(el.value)):el.value;if(ty==='num'&&v[k]==='')v[k]=0});store.set(`f-${g}-${t.id}`,raw);let r=null;try{r=t.calc(v)}catch(e){r=null}$(`r-${g}-${t.id}`).innerHTML=renderRes(r)};
+    box.addEventListener('input',run);box.addEventListener('change',run);t.run=run;run();
+  });
+}
+const rerunAll=()=>Object.values(GROUPS).flat().forEach(t=>t.run&&t.run());
+Object.keys(GROUPS).forEach(buildGroup);
+
+/* ---------- converter ---------- */
+const U={
+ Length:[['mm',.001],['cm',.01],['m',1],['km',1000],['inch',.0254],['foot',.3048],['yard',.9144],['mile',1609.344],['nautical mile',1852]],
+ Weight:[['mg',1e-6],['g',.001],['kg',1],['tonne',1000],['quintal',100],['ounce',.028349523125],['pound',.45359237],['stone',6.35029318],['tola',.0116638038]],
+ Area:[['cm²',1e-4],['m²',1],['hectare',1e4],['km²',1e6],['in²',.00064516],['ft²',.09290304],['yd²',.83612736],['acre',4046.8564224],['mile²',2589988.110336]],
+ Volume:[['mL',.001],['litre',1],['m³',1000],['tsp',.00492892159],['tbsp',.0147867648],['cup',.2365882365],['fl oz',.0295735296],['pint',.473176473],['gallon',3.785411784],['gallon (UK)',4.54609]],
+ Temperature:[['°C'],['°F'],['K']],
+ Speed:[['m/s',1],['km/h',1/3.6],['mph',.44704],['knot',1852/3600],['ft/s',.3048]],
+ Time:[['millisecond',.001],['second',1],['minute',60],['hour',3600],['day',86400],['week',604800],['month',2629746],['year',31556952]],
+ Data:[['bit',.125],['byte',1],['KB',1e3],['MB',1e6],['GB',1e9],['TB',1e12],['KiB',1024],['MiB',1048576],['GiB',1073741824],['TiB',1099511627776]],
+ Pressure:[['Pa',1],['kPa',1000],['bar',1e5],['atm',101325],['psi',6894.757293],['mmHg',133.322387]],
+ Energy:[['joule',1],['kJ',1000],['calorie',4.184],['kcal',4184],['Wh',3600],['kWh',3.6e6],['BTU',1055.05585]],
+ Angle:[['degree',1],['radian',180/Math.PI],['gradian',.9],['turn',360]],
+ Fuel:[['km/L'],['L/100 km'],['mpg (US)'],['mpg (UK)']]
+};
+const DEF={Length:['m','foot'],Weight:['kg','pound'],Area:['m²','ft²'],Volume:['litre','gallon'],Temperature:['°C','°F'],Speed:['km/h','mph'],Time:['hour','minute'],Data:['GB','MB'],Pressure:['bar','psi'],Energy:['kWh','kJ'],Angle:['degree','radian'],Fuel:['km/L','L/100 km']};
+let cat=store.get('cvcat','Length');if(!U[cat])cat='Length';
+function toBase(c,u,x){
+  if(c==='Temperature')return u==='°C'?x:u==='°F'?(x-32)*5/9:x-273.15;
+  if(c==='Fuel')return u==='km/L'?x:u==='L/100 km'?100/x:u==='mpg (US)'?x*.425143707:x*.354006189;
+  return x*U[c].find(a=>a[0]===u)[1];
+}
+function fromBase(c,u,b){
+  if(c==='Temperature')return u==='°C'?b:u==='°F'?b*9/5+32:b+273.15;
+  if(c==='Fuel')return u==='km/L'?b:u==='L/100 km'?100/b:u==='mpg (US)'?b/.425143707:b/.354006189;
+  return b/U[c].find(a=>a[0]===u)[1];
+}
+function setCat(c,keep){
+  cat=c;store.set('cvcat',c);
+  $('cv-cats').innerHTML=Object.keys(U).map(k=>`<button class="chip" data-c="${k}" aria-pressed="${k===c}">${k}</button>`).join('');
+  const o=U[c].map(([u])=>`<option>${u}</option>`).join('');$('cv-from').innerHTML=o;$('cv-to').innerHTML=o;
+  const sv=store.get('cv-'+c,DEF[c]);$('cv-from').value=sv[0];$('cv-to').value=sv[1];
+  conv();
+}
+function conv(){
+  const x=parseFloat($('cv-val').value),f=$('cv-from').value,t=$('cv-to').value;store.set('cv-'+cat,[f,t]);
+  if(isNaN(x)){$('cv-out').textContent='—';$('cv-all').innerHTML='';return}
+  const b=toBase(cat,f,x),r=fromBase(cat,t,b),p=v=>fmt(v,Math.abs(v)<1?8:6);
+  $('cv-l').textContent=`${p(x)} ${f} =`;$('cv-out').textContent=`${p(r)} ${t}`;
+  $('cv-all').innerHTML=U[cat].map(([u])=>`<button data-u="${esc(u)}"><span>${esc(u)}</span><span class="v num">${p(fromBase(cat,u,b))}</span></button>`).join('');
+}
+$('cv-cats').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setCat(b.dataset.c)});
+['cv-val','cv-from','cv-to'].forEach(i=>{$(i).addEventListener('input',conv);$(i).addEventListener('change',conv)});
+$('cv-swap').onclick=()=>{const f=$('cv-from').value;$('cv-from').value=$('cv-to').value;$('cv-to').value=f;conv()};
+$('cv-all').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('cv-to').value=b.dataset.u;conv()}});
+$('cv-val').value=store.get('cvval','1');$('cv-val').addEventListener('input',()=>store.set('cvval',$('cv-val').value));
+
+/* ---------- prefs ---------- */
+$('pref-loc').onchange=e=>{loc=e.target.value;store.set('loc',loc);live();drawHist();showMem();rerunAll();conv()};
+$('pref-sym').onchange=e=>{sym=e.target.value;store.set('sym',sym);rerunAll()};
+
+/* ---------- start ---------- */
+setCat(cat);setAngle(angle);showMem();drawHist();live();route();
+}
+</script>
+</body>
+</html>

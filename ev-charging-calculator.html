@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EV charging calculator: time, kWh and cost</title>
+<meta name="description" content="Free EV charging calculator. Enter battery size in kWh, current % and required % to get the energy needed, charging time and cost for any charger.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<!-- Before going live: put your real page address in the next two lines and remove the comment marks.
+<link rel="canonical" href="https://www.example.com/ev-charging-calculator/">
+<meta property="og:url" content="https://www.example.com/ev-charging-calculator/">
+-->
+<meta property="og:type" content="website">
+<meta property="og:title" content="EV charging calculator: time, kWh and cost">
+<meta property="og:description" content="Enter battery kWh, current % and required % to see energy, charging time and cost.">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#1a43d8">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebApplication","name":"EV charging calculator","description":"Calculates the energy, time and cost to charge an electric car from its battery size, current percent and required percent.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}},
+{"@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"How do I calculate the kWh needed to charge my car?","acceptedAnswer":{"@type":"Answer","text":"Subtract the current percent from the required percent, divide by 100 and multiply by the battery size in kWh. A 60 kWh battery going from 20% to 80% needs 36 kWh."}},
+{"@type":"Question","name":"Why does the meter show more kWh than the battery gained?","acceptedAnswer":{"@type":"Answer","text":"Some electricity is lost as heat in the cable, the charger and the battery. This calculator assumes 10% is lost, and you can change that figure."}},
+{"@type":"Question","name":"Why does fast charging slow down after 80%?","acceptedAnswer":{"@type":"Answer","text":"The car lowers the charging power as the battery fills, to protect it. For chargers above 22 kW, this calculator assumes half power beyond 80%."}},
+{"@type":"Question","name":"Can my car use the full power of any charger?","acceptedAnswer":{"@type":"Answer","text":"Not always. The car's own limit applies. If your car accepts 7.4 kW AC, a 22 kW AC charger will still charge it at about 7.4 kW, so enter the lower figure."}}
+]}]}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10131c);--ink:light-dark(#10162b,#f0f2fa);--soft:light-dark(#555d73,#a9b1c8);--line:light-dark(#d5d9e4,#343b50);--field:light-dark(#fff,#191e2b);--blue:light-dark(#1a43d8,#8ca5ff);--tint:light-dark(#edf1ff,#1c2647);--slab:light-dark(#1a43d8,#2142b8);--lime:#d3f36b;--err:light-dark(#b3201b,#ff9a92)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1120px;margin:auto;padding-inline:20px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.2;letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance}
+p{margin:0 0 14px;max-width:66ch}.soft{color:var(--soft)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+.top{padding-block:clamp(28px,5vw,56px) 28px}.top p{font-size:18px;margin:0}
+.calc{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;align-items:start;padding-bottom:64px}
+form{display:grid;gap:26px}
+fieldset{border:0;margin:0;padding:0}
+label,legend{font-weight:600;padding:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.num{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--field);height:48px;padding-right:14px;width:132px;flex:none}
+.num:focus-within{outline:3px solid var(--blue);outline-offset:1px}
+.num input{border:0;background:none;color:inherit;font:600 18px Figtree,system-ui,sans-serif;width:100%;height:100%;padding:0 6px 0 14px;outline:0;appearance:textfield;-moz-appearance:textfield}
+.num input::-webkit-inner-spin-button{display:none}
+.num span{color:var(--soft);flex:none}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue);cursor:pointer;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:600 16px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}button[aria-pressed=true]{background:var(--tint);border-color:var(--blue);color:var(--blue)}
+.ch{border:1px solid var(--line);border-radius:12px;margin-top:10px;overflow:hidden}
+.ch label{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:52px;padding:6px 14px;font-weight:500;cursor:pointer}
+.ch label+label{border-top:1px solid var(--line)}
+.ch label:has(:checked){background:var(--tint)}
+.ch input[type=radio]{width:20px;height:20px;margin:0;accent-color:var(--blue)}
+.ch b{font-weight:600}.ch small{display:block;font-size:14px;color:var(--soft);line-height:1.3}
+.ch .num{height:44px;width:112px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pair .num{width:100%;margin-top:8px}
+select{border:0;flex:none;width:58px;margin-left:4px;background:var(--field);color:inherit;font:600 17px Figtree,system-ui,sans-serif;height:44px;padding:0 0 0 10px;outline:0}
+.err{color:var(--err);font-weight:600;margin:0}.err:empty{display:none}
+.mini{display:none}@media(max-width:820px){.mini{display:flex;justify-content:space-between;align-items:center;position:sticky;bottom:12px;z-index:2;background:var(--slab);color:#fff;border-radius:12px;padding:12px 18px;font-weight:600;box-shadow:0 6px 20px #0003}.mini b{font-size:20px}}
+</style>
+<header class="wrap top">
+<h1>EV charging calculator</h1>
+<p class="soft">Enter your battery size, current charge and required charge to get the energy, time and cost.</p>
+</header>
+<section class="wrap calc" aria-label="Calculator">
+<form id="form" novalidate>
+<div>
+<div class="row"><label for="kwh">Car battery size</label><div class="num"><input id="kwh" type="number" inputmode="decimal" min="1" max="300" step="any" value="60"><span>kWh</span></div></div>
+<div class="chips" id="sizes" role="group" aria-label="Common battery sizes"></div>
+</div>
+<div>
+<div class="row"><label for="cur">Current battery</label><div class="num"><input id="cur" type="number" inputmode="numeric" min="0" max="100" value="20"><span>%</span></div></div>
+<input id="curR" type="range" min="0" max="100" value="20" aria-label="Current battery percent">
+<div class="row"><label for="req">Required battery</label><div class="num"><input id="req" type="number" inputmode="numeric" min="0" max="100" value="80"><span>%</span></div></div>
+<input id="reqR" type="range" min="0" max="100" value="80" aria-label="Required battery percent">
+</div>
+<p class="err" id="err" role="alert"></p>
+<fieldset><legend>Charger power</legend><div class="ch" id="chargers"></div></fieldset>
+<div class="pair">
+<div><label for="price">Price per kWh</label><div class="num"><select id="money" aria-label="Currency"><option>₹</option><option>$</option><option>€</option><option>£</option></select><input id="price" type="number" inputmode="decimal" min="0" step="any" value="8"></div></div>
+<div><label for="loss">Charging loss</label><div class="num"><input id="loss" type="number" inputmode="decimal" min="0" max="50" step="any" value="10"><span>%</span></div></div>
+</div>
+<p class="soft" style="margin:-12px 0 0;font-size:15px">The price is an example. Use the rate on your bill or charging app.</p>
+<div><button type="button" id="startover">Reset</button></div>
+<div class="mini" aria-hidden="true"><b id="mt">5 h 24 min</b><span id="mc">₹320</span></div>
+</form>
+
+<style>
+.out{background:var(--slab);color:#fff;border-radius:20px;padding:clamp(22px,3vw,34px);position:sticky;top:20px}
+.out h2{font-size:18px;letter-spacing:0;margin:0 0 4px;font-weight:600}
+.time{font-size:clamp(44px,6vw,64px);font-weight:700;line-height:1.05;letter-spacing:-.03em;margin:0 0 24px}
+.bat{display:flex;align-items:center;gap:5px}
+.cell{position:relative;flex:1;height:104px;border:3px solid #fff;border-radius:18px;padding:6px}
+.in{position:relative;height:100%;border-radius:9px;overflow:hidden;background:#ffffff1f}
+.in i{position:absolute;inset-block:0;transition:left .2s,width .2s}
+#f1{left:0;width:20%;background:#fff}#f2{left:20%;width:60%;background:var(--lime)}
+.tip{width:8px;height:38px;background:#fff;border-radius:0 6px 6px 0}
+.key{display:flex;justify-content:space-between;gap:12px;margin:10px 13px 24px 0;font-weight:600}.key span:last-child{color:var(--lime)}
+.out dl{margin:0}.out dl div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;border-top:1px solid #ffffff4d;padding:13px 0}
+.out dl div:last-child{padding-bottom:0}
+.out dt{font-weight:500}.out dd{margin:0;font-weight:700;font-size:22px;white-space:nowrap}
+.note{font-size:15px;margin:16px 0 0}.note:empty{display:none}
+.out :focus-visible{outline-color:#fff}
+@media(max-width:820px){.calc{grid-template-columns:minmax(0,1fr);gap:28px}.out{position:static}}
+</style>
+<section class="out" aria-labelledby="rt">
+<h2 id="rt">Charging time</h2>
+<p class="time" id="time" aria-live="polite">5 h 24 min</p>
+<div class="bat" aria-hidden="true"><div class="cell"><div class="in"><i id="f1"></i><i id="f2"></i></div></div><div class="tip"></div></div>
+<div class="key"><span id="k1">Now 20%</span><span id="k2">Required 80%</span></div>
+<dl>
+<div><dt>Added to battery</dt><dd id="need">36 kWh</dd></div>
+<div><dt>Drawn from supply</dt><dd id="wall">40 kWh</dd></div>
+<div><dt>Estimated cost</dt><dd id="cost">₹320</dd></div>
+</dl>
+<p class="note" id="note"></p>
+</section>
+</section>
+
+<style>
+.how{background:var(--tint);padding-block:clamp(40px,6vw,68px)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}
+.how ol{margin:0;padding-left:22px;display:grid;gap:14px}.how li b{display:block}
+table{width:100%;border-collapse:collapse}caption{text-align:left;color:var(--soft);padding-bottom:10px}
+th,td{text-align:right;padding:12px 0 12px 8px;border-top:1px solid var(--line)}th:first-child{text-align:left;padding-left:0}thead th{font-size:15px;border:0;vertical-align:bottom}
+.faq{padding-block:clamp(40px,6vw,68px)}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
+summary{font-weight:600;font-size:18px;padding:16px 0;cursor:pointer}summary h3{display:inline;font:inherit}
+.foot{border-top:1px solid var(--line);padding-block:22px;font-size:15px}.foot p{margin:0}
+tbody th,td{white-space:nowrap}@media(max-width:480px){th,td{font-size:14px;padding-left:4px}thead th{font-size:13px}}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="how"><div class="wrap two">
+<div><h2>How EV charging time is calculated</h2>
+<ol>
+<li><b>Energy for the battery</b>Battery kWh × (required % − current %) ÷ 100</li>
+<li><b>Energy from the supply</b>Battery energy ÷ (1 − charging loss)</li>
+<li><b>Charging time</b>Supply energy ÷ charger power in kW</li>
+<li><b>Cost</b>Supply energy × price per kWh</li>
+</ol></div>
+<div><h2>Charging time by battery size</h2>
+<table><caption>From 20% to 80%, with 10% charging loss</caption>
+<thead><tr><th scope="col">Battery</th><th scope="col">Energy added</th><th scope="col">7.4 kW home</th><th scope="col">50 kW fast</th></tr></thead>
+<tbody>
+<tr><th scope="row">30 kWh</th><td>18 kWh</td><td>2 h 42 min</td><td>24 min</td></tr>
+<tr><th scope="row">40 kWh</th><td>24 kWh</td><td>3 h 36 min</td><td>32 min</td></tr>
+<tr><th scope="row">60 kWh</th><td>36 kWh</td><td>5 h 24 min</td><td>48 min</td></tr>
+<tr><th scope="row">75 kWh</th><td>45 kWh</td><td>6 h 45 min</td><td>1 h</td></tr>
+<tr><th scope="row">100 kWh</th><td>60 kWh</td><td>9 h 1 min</td><td>1 h 20 min</td></tr>
+</tbody></table></div>
+</div></section>
+<section class="wrap faq"><h2>Common questions</h2>
+<details open><summary><h3>How do I calculate the kWh needed to charge my car?</h3></summary><p>Subtract the current percent from the required percent, divide by 100 and multiply by the battery size in kWh. A 60 kWh battery going from 20% to 80% needs 36 kWh.</p></details>
+<details><summary><h3>Why does the meter show more kWh than the battery gained?</h3></summary><p>Some electricity is lost as heat in the cable, the charger and the battery. This calculator assumes 10% is lost, and you can change that figure.</p></details>
+<details><summary><h3>Why does fast charging slow down after 80%?</h3></summary><p>The car lowers the charging power as the battery fills, to protect it. For chargers above 22 kW, this calculator assumes half power beyond 80%.</p></details>
+<details><summary><h3>Can my car use the full power of any charger?</h3></summary><p>Not always. The car's own limit applies. If your car accepts 7.4 kW AC, a 22 kW AC charger will still charge it at about 7.4 kW, so enter the lower figure.</p></details>
+</section>
+</main>
+<footer class="foot"><div class="wrap"><p class="soft">Results are estimates. Temperature, battery age and your car's charging limit change the real time.</p></div></footer>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='ev-calc-1';
+const CH=[[3.3,'Home socket or slow AC'],[7.4,'Home wall charger'],[11,'Three-phase AC'],[22,'Public AC'],[50,'DC fast'],[120,'DC high power']];
+const SIZES=[30,40,60,75,100],IDS=['kwh','cur','req','price','loss','money','own'];
+$('sizes').innerHTML=SIZES.map(s=>`<button type="button" data-s="${s}">${s} kWh</button>`).join('');
+$('chargers').innerHTML=CH.map(([k,n])=>`<label><input type="radio" name="kw" id="kw-${k*10}" value="${k}"${k===7.4?' checked':''}><span><b>${k} kW</b><small>${n}</small></span><span data-t="${k}"></span></label>`).join('')
++`<label><input type="radio" name="kw" id="kw-own" value="own"><span><b>Other</b><small>Enter your own</small></span><span class="num"><input id="own" type="number" inputmode="decimal" min="0.5" max="500" step="any" value="15" aria-label="Your charger power in kW"><span>kW</span></span></label>`;
+const val=i=>$(i).value.trim()===''?NaN:Number($(i).value);
+const fmt=(n,d=1)=>n.toLocaleString(undefined,{maximumFractionDigits:d});
+const hm=h=>{const m=Math.round(h*60);if(m<1)return h>0?'Under 1 min':'0 min';const H=Math.floor(m/60),M=m%60;return[H?H+' h':'',M?M+' min':''].filter(Boolean).join(' ')};
+// Chargers above 22 kW are treated as DC and run at half power beyond 80%.
+const hours=(b,c,r,l,p)=>{const e=(x,y)=>b*Math.max(0,y-x)/100/(1-l/100);
+  return p>22?e(c,Math.min(r,80))/p+e(Math.max(c,80),r)/(p/2):e(c,r)/p};
+const power=()=>{const v=document.querySelector('[name=kw]:checked').value;return v==='own'?val('own'):Number(v)};
+const bad=(v,lo,hi)=>!(v>=lo&&v<=hi);
+function calc(){
+  const b=val('kwh'),c=val('cur'),r=val('req'),l=val('loss'),pr=val('price'),p=power(),m=$('money').value;
+  const e=bad(b,1,300)?'Enter a battery size from 1 to 300 kWh.':bad(c,0,100)?'Enter a current battery from 0 to 100%.':bad(r,0,100)?'Enter a required battery from 0 to 100%.':r<=c?'Required battery must be higher than current battery.':bad(p,.5,500)?'Enter a charger power from 0.5 to 500 kW.':bad(l,0,50)?'Enter a charging loss from 0 to 50%.':bad(pr,0,1e6)?'Enter a price per kWh of 0 or more.':'';
+  $('err').textContent=e;
+  document.querySelectorAll('#sizes button').forEach(x=>x.setAttribute('aria-pressed',Number(x.dataset.s)===b));
+  if(!bad(c,0,100))$('curR').value=c;if(!bad(r,0,100))$('reqR').value=r;
+  document.querySelectorAll('[data-t]').forEach(x=>x.textContent=e?'':hm(hours(b,c,r,l,Number(x.dataset.t))));
+  const C=bad(c,0,100)?0:c,R=bad(r,0,100)?C:Math.max(C,r);
+  $('f1').style.width=C+'%';$('f2').style.left=C+'%';$('f2').style.width=R-C+'%';
+  $('k1').textContent=bad(c,0,100)?'Now':`Now ${fmt(c)}%`;$('k2').textContent=bad(r,0,100)?'Required':`Required ${fmt(r)}%`;
+  if(e){for(const i of['time','need','wall','cost'])$(i).textContent='–';$('note').textContent='';$('mt').textContent='–';$('mc').textContent='';return}
+  const need=b*(r-c)/100,wall=need/(1-l/100);
+  $('time').textContent=hm(hours(b,c,r,l,p));
+  $('mt').textContent=$('time').textContent;$('mc').textContent=m+fmt(wall*pr,2);
+  $('need').textContent=fmt(need)+' kWh';$('wall').textContent=fmt(wall)+' kWh';$('cost').textContent=m+fmt(wall*pr,2);
+  $('note').textContent=p>22&&r>80?'Includes slower charging above 80%.':'';
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({v:IDS.map(i=>$(i).value),k:document.querySelector('[name=kw]:checked').id}))}catch{}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(!d)return;IDS.forEach((i,n)=>{if(d.v[n]!=null)$(i).value=d.v[n]});if($(d.k))$(d.k).checked=true}catch{}}
+$('form').addEventListener('submit',e=>e.preventDefault());
+$('form').addEventListener('input',e=>{const i=e.target.id;
+  if(i==='curR')$('cur').value=e.target.value;if(i==='reqR')$('req').value=e.target.value;
+  if(i==='own')$('kw-own').checked=true;calc();save()});
+$('sizes').addEventListener('click',e=>{const s=e.target.dataset.s;if(s){$('kwh').value=s;calc();save()}});
+$("startover").addEventListener('click',()=>{$('form').reset();calc();save()});
+load();calc();
+}
+</script>
+</body>
+</html>
